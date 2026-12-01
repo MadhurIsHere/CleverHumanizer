@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String         @id @default(cuid())
+  email            String         @unique
+  passwordHash     String
+  name             String?
+  marketingConsent Boolean        @default(false)
+  dailyWordLimit   Int            @default(50000)
+  wordsUsed        Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  writingJobs      WritingJob[]
+  detectorJobs     DetectorJob[]
+  imageJobs        ImageJob[]
+  widgets          EmbedWidget[]
+  feedbacks        Feedback[]
+}
+
+model GuestQuota {
+  id           String   @id @default(cuid())
+  guestKey     String   @unique
+  guestToken   String?
+  fingerprint  String?
+  wordsLimit   Int      @default(50000)
+  wordsUsed    Int      @default(0)
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+}
+
+model WritingJob {
+  id             String    @id
+  numericId      Int       @default(0)
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestKey       String?
+  typeGeneration String    // humanize | paraphraser | grammar | generation
+  style          String    @default("casual")
+  inputText      String
+  inputHtml      String?
+  optionsJson    String?
+  status         String    @default("pending") // pending | processing | completed | failed
+  resultJson     String?
+  rewrittenHtml  String?
+  wordCount      Int       @default(0)
+  error          String?
+  createdAt      DateTime  @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([userId, createdAt])
+  @@index([guestKey, createdAt])
+}
+
+model DetectorJob {
+  id         String    @id
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestKey   String?
+  inputText  String
+  language   String    @default("en")
+  wordCount  Int       @default(0)
+  status     String    @default("pending") // pending | processing | completed | failed | cancelled
+  resultJson String?
+  error      String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([userId, createdAt])
+}
+
+model ImageJob {
+  id             String    @id
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestKey       String?
+  idempotencyKey String?   @unique
+  filename       String
+  sourceUrl      String?
+  mimeType       String?
+  format         String?
+  width          Int?
+  height         Int?
+  sizeBytes      Int       @default(0)
+  frames         Int       @default(1)
+  status         String    @default("pending")
+  resultJson     String?
+  error          String?
+  createdAt      DateTime  @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([userId, createdAt])
+}
+
+model ShareLink {
+  id           String   @id
+  tool         String
+  inputText    String
+  outputText   String
+  metadataJson String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+}
+
+model Feedback {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestKey    String?
+  jobId       String?
+  guestTextId Int?
+  tool        String   @default("humanize")
+  rating      String   // up | down
+  comment     String?
+  createdAt   DateTime @default(now())
+}
+
+model NewsletterSubscription {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  status            String   @default("subscribed")
+  requestedLanguage String?
+  tool              String?
+  token             String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model ApiWaitlist {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  useCase   String?
+  website   String?
+  createdAt DateTime @default(now())
+}
+
+model EmbedWidget {
+  id                 String          @id @default(cuid())
+  publicId           String          @unique
+  userId             String?
+  user               User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name               String
+  tool               String          // humanize | detect
+  allowedOriginsJson String          @default("[\"*\"]")
+  themeDefault       String          @default("light")
+  showCredit         Boolean         @default(true)
+  enabled            Boolean         @default(true)
+  usageCount         Int             @default(0)
+  createdAt          DateTime        @default(now())
+  sessions           WidgetSession[]
+}
+
+model WidgetSession {
+  id        String      @id
+  widgetId  String
+  widget    EmbedWidget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+  origin    String
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+}
+
